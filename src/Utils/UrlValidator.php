@@ -7,6 +7,11 @@ use Illuminate\Contracts\Translation\Translator;
 
 class UrlValidator
 {
+    public static function isValidScheme(string $url): bool
+    {
+        return (bool) preg_match('/^(https?:\/\/|\/(?!\/)|mailto:|tel:)/i', $url);
+    }
+
     public static function validate(string $url, Translator $translator, string $errorKey = 'url'): ?string
     {
         $url = trim($url);
@@ -14,9 +19,7 @@ class UrlValidator
             return $url === '' ? null : $url;
         }
 
-        $isValidUrl = preg_match('/^(https?:\/\/|\/(?!\/)|mailto:|tel:)/i', $url);
-        
-        if (!$isValidUrl) {
+        if (! self::isValidScheme($url)) {
             throw new ValidationException([$errorKey => [$translator->trans('huseyinfiliz-notificationhub.api.invalid_url_scheme')]]);
         }
 

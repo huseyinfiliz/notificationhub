@@ -1,4 +1,5 @@
 <?php
+
 namespace HuseyinFiliz\NotificationHub\Model;
 
 use Flarum\Database\AbstractModel;
@@ -6,7 +7,9 @@ use Flarum\Database\AbstractModel;
 class NotificationHub extends AbstractModel
 {
     protected $table = 'notification_hub';
-	public $timestamps = true;
+
+    public $timestamps = true;
+
     protected $fillable = [
         'name',
         'excerpt_key',
@@ -18,13 +21,13 @@ class NotificationHub extends AbstractModel
         'permission',
         'color',
         'default_url',
-        'default_recipients'
+        'default_recipients',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
         'sort_order' => 'integer',
-		'created_at' => 'datetime',
-		'updated_at' => 'datetime',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
     ];
 }
