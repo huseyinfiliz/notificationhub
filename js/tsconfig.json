@@ -8,6 +8,9 @@
         "shims.d.ts"
     ],
     "compilerOptions": {
+        // Only load the type packages the code imports, not every one in
+        // node_modules, such as the @types/node webpack brings along.
+        "types": [],
         "declarationDir": "./dist-typings",
         "baseUrl": ".",
         "paths": {

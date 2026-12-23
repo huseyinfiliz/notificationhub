@@ -11,11 +11,11 @@
     "type": "flarum-extension",
     "license": "MIT",
     "require": {
-        "flarum/core": "^2.0.0-beta"
+        "flarum/core": "^2.1"
     },
     "require-dev": {
-        "flarum/testing": "^2.0",
-        "flarum/phpstan": "^2.0"
+        "flarum/testing": "^2.1",
+        "flarum/phpstan": "^2.1"
     },
     "authors": [
         {
