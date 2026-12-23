@@ -112,7 +112,7 @@ export default class SettingsPage extends ExtensionPage {
   }
 
   async deleteNotificationType(id: string) {
-    if (!confirm(app.translator.trans('huseyinfiliz-notificationhub.admin.settings.delete_confirm'))) {
+    if (!(await app.confirm({ message: app.translator.trans('huseyinfiliz-notificationhub.admin.settings.delete_confirm') }))) {
       return;
     }
 
