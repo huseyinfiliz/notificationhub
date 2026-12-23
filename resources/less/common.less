@@ -33,15 +33,14 @@
             width: 34px;
             position: absolute;
             top: 0;
-            right: 0;
+            inset-inline-end: 0;
             pointer-events: none;
         }
 
         .Dropdown-menu {
             position: absolute;
             top: 100%;
-            left: 0;
-            right: 0;
+            inset-inline: 0;
             display: block;
             z-index: 1050;
             max-height: 200px;
@@ -65,7 +64,7 @@
                     clear: both;
                     font-weight: 400;
                     color: var(--text-color);
-                    text-align: left;
+                    text-align: start;
                     white-space: nowrap;
                     background: none;
                     border: none;
@@ -83,7 +82,7 @@
                     }
 
                     .SearchResultKind {
-                        float: right;
+                        float: inline-end;
                         font-size: 10px;
                         color: var(--muted-color);
                         text-transform: uppercase;
@@ -111,7 +110,7 @@
 
     .RecipientsInput-recipient {
         cursor: pointer;
-        margin-right: 0;
+        margin-inline-end: 0;
 
         &:hover {
             text-decoration: line-through;
