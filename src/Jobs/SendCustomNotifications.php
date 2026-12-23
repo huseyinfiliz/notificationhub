@@ -35,26 +35,26 @@ class SendCustomNotifications implements ShouldQueue
         $fromUser = $this->fromUserId ? User::find($this->fromUserId) : null;
 
         $notificationHub = NotificationHub::find($this->subjectId);
-        if (! $notificationHub) {
+        if (!$notificationHub) {
             return;
         }
 
-        $all = ! empty($this->selectionCriteria['all']);
+        $all = !empty($this->selectionCriteria['all']);
         $groupIds = $this->selectionCriteria['groupIds'] ?? [];
         $userIds = $this->selectionCriteria['userIds'] ?? [];
 
         // Fan out broad broadcasts into batched user-ID jobs inside the queue worker
         // so the originating HTTP request returns immediately.
-        if ($all || ! empty($groupIds)) {
+        if ($all || !empty($groupIds)) {
             $query = User::query()->select('id');
 
-            if (! $all) {
+            if (!$all) {
                 $query->where(function (Builder $q) use ($groupIds, $userIds) {
                     $q->whereHas('groups', function (Builder $gQuery) use ($groupIds) {
                         $gQuery->whereIn('id', $groupIds);
                     });
 
-                    if (! empty($userIds)) {
+                    if (!empty($userIds)) {
                         $q->orWhereIn('id', $userIds);
                     }
                 });

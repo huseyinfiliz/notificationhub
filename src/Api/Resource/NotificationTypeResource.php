@@ -94,10 +94,10 @@ class NotificationTypeResource extends AbstractDatabaseResource
                 ->maxLength(2048)
                 ->deserialize($emptyToNull)
                 ->rule(fn () => function (string $attribute, mixed $value, Closure $fail): void {
-                    if (! is_string($value) || $value === '' || $value === '#') {
+                    if (!is_string($value) || $value === '' || $value === '#') {
                         return;
                     }
-                    if (! UrlValidator::isValidScheme($value)) {
+                    if (!UrlValidator::isValidScheme($value)) {
                         $fail($this->translator->trans('huseyinfiliz-notificationhub.api.invalid_url_scheme'));
                     }
                 })

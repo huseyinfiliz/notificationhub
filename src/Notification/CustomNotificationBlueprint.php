@@ -2,24 +2,31 @@
 
 namespace HuseyinFiliz\NotificationHub\Notification;
 
+use Flarum\Database\AbstractModel;
 use Flarum\Notification\AlertableInterface;
 use Flarum\Notification\Blueprint\BlueprintInterface;
 use Flarum\User\User;
-use Illuminate\Support\Str;
 use HuseyinFiliz\NotificationHub\Model\NotificationHub;
+use Illuminate\Support\Str;
 
 class CustomNotificationBlueprint implements BlueprintInterface, AlertableInterface
 {
-    public function __construct(protected string $message, public NotificationHub $notificationhub, protected ?User $fromUser = null, protected string $notificationType = 'default', protected string $url = '#', protected string $icon = 'fas fa-bell')
-    {
+    public function __construct(
+        protected string $message,
+        public NotificationHub $notificationhub,
+        protected ?User $fromUser = null,
+        protected string $notificationType = 'default',
+        protected string $url = '#',
+        protected string $icon = 'fas fa-bell'
+    ) {
     }
 
-    public function getFromUser(): ?\Flarum\User\User
+    public function getFromUser(): ?User
     {
         return $this->fromUser;
     }
 
-    public function getSubject(): ?\Flarum\Database\AbstractModel
+    public function getSubject(): ?AbstractModel
     {
         return $this->notificationhub;
     }

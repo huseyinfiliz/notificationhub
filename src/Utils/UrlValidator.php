@@ -19,7 +19,7 @@ class UrlValidator
             return $url === '' ? null : $url;
         }
 
-        if (! self::isValidScheme($url)) {
+        if (!self::isValidScheme($url)) {
             throw new ValidationException([$errorKey => [$translator->trans('huseyinfiliz-notificationhub.api.invalid_url_scheme')]]);
         }
 

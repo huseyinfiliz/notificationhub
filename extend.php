@@ -18,7 +18,7 @@ return [
         ->js(__DIR__ . '/js/dist/admin.js')
         ->css(__DIR__ . '/resources/less/admin.less'),
 
-    (new Extend\Locales(__DIR__ . '/resources/locale')),
+    new Extend\Locales(__DIR__ . '/resources/locale'),
 
     (new Extend\Notification())
         ->type(CustomNotificationBlueprint::class, ['alert']),

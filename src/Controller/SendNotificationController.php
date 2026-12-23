@@ -44,9 +44,9 @@ class SendNotificationController implements RequestHandlerInterface
 
         $hasMemberGroup = in_array(Group::MEMBER_ID, $groupIds, true);
 
-        if (! empty($groupIds)) {
+        if (!empty($groupIds)) {
             $actor->assertCan('huseyinfiliz-notificationhub.send-all');
-        } elseif (! $actor->can('huseyinfiliz-notificationhub.send-all')) {
+        } elseif (!$actor->can('huseyinfiliz-notificationhub.send-all')) {
             $actor->assertCan('huseyinfiliz-notificationhub.send-user');
         }
 
@@ -56,7 +56,7 @@ class SendNotificationController implements RequestHandlerInterface
         $url = (string) Arr::get($data, 'url', '#');
         $icon = (string) Arr::get($data, 'icon', 'fas fa-bell');
 
-        if (! $messageText) {
+        if (!$messageText) {
             throw new ValidationException(['message' => [$this->translator->trans('huseyinfiliz-notificationhub.api.message_required')]]);
         }
 
@@ -68,11 +68,11 @@ class SendNotificationController implements RequestHandlerInterface
             throw new ValidationException(['userIds' => [$this->translator->trans('huseyinfiliz-notificationhub.api.user_ids_required')]]);
         }
 
-        if (! $subjectId) {
+        if (!$subjectId) {
             throw new ValidationException(['subjectId' => [$this->translator->trans('huseyinfiliz-notificationhub.api.subject_id_required')]]);
         }
 
-        if (! $actor->can('huseyinfiliz-notificationhub.send-all') && count($userIds) > 1) {
+        if (!$actor->can('huseyinfiliz-notificationhub.send-all') && count($userIds) > 1) {
             throw new ValidationException(['userIds' => [$this->translator->trans('huseyinfiliz-notificationhub.api.multiple_recipients_not_allowed')]]);
         }
 
@@ -82,17 +82,17 @@ class SendNotificationController implements RequestHandlerInterface
 
         $url = UrlValidator::validate($url, $this->translator, 'url') ?? '#';
 
-        if (! $actor->isAdmin() || ! $fromUserId) {
+        if (!$actor->isAdmin() || !$fromUserId) {
             $fromUserId = $actor->id;
         }
         $fromUserId = $fromUserId ? (int) $fromUserId : null;
 
         $notificationHub = NotificationHub::find($subjectId);
-        if (! $notificationHub) {
+        if (!$notificationHub) {
             throw new ValidationException(['subjectId' => [$this->translator->trans('huseyinfiliz-notificationhub.api.subject_id_required')]]);
         }
 
-        if ($notificationHub->permission && ! $actor->isAdmin()) {
+        if ($notificationHub->permission && !$actor->isAdmin()) {
             $allowedGroups = array_filter(array_map('trim', explode(',', $notificationHub->permission)));
             $actorGroups = array_map('strval', $actor->groups->pluck('id')->toArray());
 
@@ -106,13 +106,13 @@ class SendNotificationController implements RequestHandlerInterface
         } else {
             $filterClosure = function (Builder $query) use ($groupIds, $userIds) {
                 $hasCondition = false;
-                if (! empty($groupIds)) {
+                if (!empty($groupIds)) {
                     $query->whereHas('groups', function (Builder $gQuery) use ($groupIds) {
                         $gQuery->whereIn('id', $groupIds);
                     });
                     $hasCondition = true;
                 }
-                if (! empty($userIds)) {
+                if (!empty($userIds)) {
                     if ($hasCondition) {
                         $query->orWhereIn('id', $userIds);
                     } else {
@@ -127,7 +127,7 @@ class SendNotificationController implements RequestHandlerInterface
         if ($recipientsCount > 0) {
             $criteria = $hasMemberGroup
                 ? ['all' => true]
-                : (! empty($groupIds)
+                : (!empty($groupIds)
                     ? ['groupIds' => $groupIds, 'userIds' => $userIds]
                     : ['userIds' => $userIds]);
 
