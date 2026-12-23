@@ -15,6 +15,7 @@ export default class SettingsPage extends ExtensionPage {
     this.loadNotificationTypes();
   }
 
+  // @TODO: An ExtensionPage that overrides content() keeps the old stacked layout: override pageTabItems() and pageTabContent() to use tabs. https://docs.flarum.org/extend/update-2_x/#admin-settings-sections-and-tabs
   content() {
     return m('.NotificationHubSettingsPage', [m('.container', [this.buildContent()])]);
   }
