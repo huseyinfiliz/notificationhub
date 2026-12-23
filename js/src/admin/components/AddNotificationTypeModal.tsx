@@ -1,14 +1,15 @@
 import app from 'flarum/admin/app';
-import { IFormModalAttrs } from 'flarum/common/components/FormModal';
-import FormModal from 'flarum/common/components/FormModal';
 import Button from 'flarum/common/components/Button';
+import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
+import IconInput from 'flarum/common/components/IconInput';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
 import Switch from 'flarum/common/components/Switch';
 import Group from 'flarum/common/models/Group';
-import NotificationType from '../../forum/models/NotificationType';
+import type Mithril from 'mithril';
 import RecipientPicker from '../../common/components/RecipientPicker';
-import { parseRecipients, resolveRecipients, serializeRecipients, Recipient } from '../../common/utils/recipients';
+import NotificationType from '../../common/models/NotificationType';
 import { getContrastTextColor } from '../../common/utils/color';
+import { parseRecipients, resolveRecipients, serializeRecipients, Recipient } from '../../common/utils/recipients';
 
 const HEX_COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
@@ -17,9 +18,22 @@ interface NotificationTypeModalAttrs extends IFormModalAttrs {
   onSave: (notificationType: NotificationType) => void;
 }
 
+interface NotificationTypeFormData {
+  name: string;
+  excerpt_key: string | null;
+  default_icon: string | null;
+  default_message_key: string | null;
+  description: string | null;
+  is_active: boolean;
+  sort_order: number;
+  permission: string | null;
+  color: string | null;
+  default_url: string | null;
+  default_recipients: string | null;
+}
+
 export default class AddNotificationTypeModal extends FormModal<NotificationTypeModalAttrs> {
-  private formData: any = {};
-  private sending: boolean = false;
+  private formData!: NotificationTypeFormData;
   private recipients: Recipient[] = [];
   private permissionGroups: Group[] = [];
   private loadingRecipients: boolean = false;
@@ -28,24 +42,24 @@ export default class AddNotificationTypeModal extends FormModal<NotificationType
   /** Discards stale async recipient/permission-group lookups (mirrors NotificationUserModal). */
   private recipientsLoadToken = 0;
 
-  oninit(vnode: any) {
+  oninit(vnode: Mithril.Vnode<NotificationTypeModalAttrs, this>) {
     super.oninit(vnode);
     this.recipients = [];
     this.permissionGroups = [];
 
     if (this.attrs.notificationType) {
       this.formData = {
-        name: this.attrs.notificationType.attribute('name'),
-        description: this.attrs.notificationType.attribute('description'),
-        default_icon: this.attrs.notificationType.attribute('default_icon'),
-        default_message_key: this.attrs.notificationType.attribute('default_message_key'),
-        default_url: this.attrs.notificationType.attribute('default_url'),
-        excerpt_key: this.attrs.notificationType.attribute('excerpt_key'),
-        is_active: this.attrs.notificationType.attribute('is_active'),
-        sort_order: this.attrs.notificationType.attribute('sort_order') || 1,
-        permission: this.attrs.notificationType.attribute('permission'),
-        color: this.attrs.notificationType.attribute('color'),
-        default_recipients: this.attrs.notificationType.attribute('default_recipients'),
+        name: this.attrs.notificationType.name() || '',
+        description: this.attrs.notificationType.description() ?? null,
+        default_icon: this.attrs.notificationType.attribute<string | null>('default_icon') ?? null,
+        default_message_key: this.attrs.notificationType.default_message_key() ?? null,
+        default_url: this.attrs.notificationType.default_url() ?? null,
+        excerpt_key: this.attrs.notificationType.excerpt_key() ?? null,
+        is_active: Boolean(this.attrs.notificationType.is_active()),
+        sort_order: this.attrs.notificationType.sort_order() ?? 0,
+        permission: this.attrs.notificationType.permission() ?? null,
+        color: this.attrs.notificationType.color() ?? null,
+        default_recipients: this.attrs.notificationType.default_recipients() ?? null,
       };
 
       this.loadDefaultRecipients(this.formData.default_recipients);
@@ -132,84 +146,92 @@ export default class AddNotificationTypeModal extends FormModal<NotificationType
   }
 
   content() {
-    const t = (key: string) => app.translator.trans('huseyinfiliz-notificationhub.admin.settings.' + key);
+    const t = (key: string) => app.translator.trans('huseyinfiliz-notificationhub.admin.settings.' + key, {}, true);
 
     return m('.Modal-body', [
-      m(
-        'form.Form',
-        {
-          onsubmit: this.onsubmit.bind(this),
-        },
-        [
-          this.buildFormGroup('name', 'text', t('fields.name')),
-          this.buildFormGroup('description', 'text', t('fields.description')),
-          this.buildFormGroup('default_icon', 'text', t('fields.icon')),
-          this.buildFormGroup('default_message_key', 'text', t('fields.default_message_key')),
-          this.buildFormGroup('default_url', 'text', t('fields.default_url')),
-          this.buildFormGroup('excerpt_key', 'text', t('fields.excerpt_key')),
-          this.colorField(t),
-          this.buildFormGroup('sort_order', 'number', t('fields.sort_order')),
+      m('.Form', [
+        this.buildFormGroup('name', 'text', t('fields.name')),
+        this.buildFormGroup('description', 'text', t('fields.description')),
+        this.iconField(t),
+        this.buildFormGroup('default_message_key', 'text', t('fields.default_message_key')),
+        this.buildFormGroup('default_url', 'text', t('fields.default_url')),
+        this.buildFormGroup('excerpt_key', 'text', t('fields.excerpt_key')),
+        this.colorField(t),
+        this.buildFormGroup('sort_order', 'number', t('fields.sort_order')),
 
-          m('.Form-group', [
-            m('label', t('fields.default_recipients')),
-            this.loadingRecipients
-              ? LoadingIndicator.component({ size: 'small' })
-              : m(RecipientPicker, {
-                  recipients: this.recipients,
-                  onChange: (recipients: Recipient[]) => {
-                    this.recipients = recipients;
-                  },
-                  searchGroups: true,
-                  searchUsers: true,
-                  disabled: this.sending,
-                  translationPrefix: 'huseyinfiliz-notificationhub.admin',
-                }),
-          ]),
-
-          m('.Form-group', [
-            m('label', t('fields.permission')),
-            m('.helpText.permission-help', t('fields.permission_help')),
-            m(RecipientPicker, {
-              recipients: this.permissionGroups,
-              onChange: (groups: Recipient[]) => {
-                this.permissionGroups = groups.filter((g) => g.id() !== Group.MEMBER_ID) as Group[];
-              },
-              searchGroups: true,
-              searchUsers: false,
-              disabled: this.sending,
-              placeholder: t('fields.permission_placeholder'),
-              translationPrefix: 'huseyinfiliz-notificationhub.admin',
-            }),
-          ]),
-
-          m('.Form-group', [
-            Switch.component(
-              {
-                state: this.formData.is_active,
-                onchange: (checked: boolean) => {
-                  this.formData.is_active = checked;
+        m('.Form-group', [
+          m('label', t('fields.default_recipients')),
+          this.loadingRecipients
+            ? LoadingIndicator.component({ size: 'small' })
+            : m(RecipientPicker, {
+                recipients: this.recipients,
+                onChange: (recipients: Recipient[]) => {
+                  this.recipients = recipients;
                 },
-                disabled: this.sending,
-              },
-              t('fields.active')
-            ),
-          ]),
+                searchGroups: true,
+                searchUsers: true,
+                disabled: this.loading,
+                translationPrefix: 'huseyinfiliz-notificationhub.admin',
+              }),
+        ]),
 
-          this.previewField(t),
+        m('.Form-group', [
+          m('label', t('fields.permission')),
+          m('.helpText.permission-help', t('fields.permission_help')),
+          m(RecipientPicker, {
+            recipients: this.permissionGroups,
+            onChange: (groups: Recipient[]) => {
+              this.permissionGroups = groups.filter((g) => g.id() !== Group.MEMBER_ID) as Group[];
+            },
+            searchGroups: true,
+            searchUsers: false,
+            disabled: this.loading,
+            placeholder: t('fields.permission_placeholder'),
+            translationPrefix: 'huseyinfiliz-notificationhub.admin',
+          }),
+        ]),
 
-          m('.Form-group', [
-            Button.component(
-              {
-                type: 'submit',
-                className: 'Button Button--primary',
-                loading: this.sending,
-                disabled: !this.formData.name || this.loadingRecipients || !this.isColorValid,
+        m('.Form-group', [
+          Switch.component(
+            {
+              state: this.formData.is_active,
+              onchange: (checked: boolean) => {
+                this.formData.is_active = checked;
               },
-              t('save')
-            ),
-          ]),
-        ]
-      ),
+              disabled: this.loading,
+            },
+            t('fields.active')
+          ),
+        ]),
+
+        this.previewField(t),
+
+        m('.Form-group', [
+          Button.component(
+            {
+              type: 'submit',
+              className: 'Button Button--primary',
+              loading: this.loading,
+              disabled: !this.formData.name || this.loadingRecipients || !this.isColorValid,
+            },
+            t('save')
+          ),
+        ]),
+      ]),
+    ]);
+  }
+
+  private iconField(t: (key: string) => string) {
+    return m('.Form-group', [
+      m('label', t('fields.icon')),
+      m(IconInput, {
+        value: this.formData.default_icon || '',
+        placeholder: 'fas fa-bell',
+        disabled: this.loading,
+        oninput: (e: { target: { value: string } }) => {
+          this.formData.default_icon = e.target.value;
+        },
+      }),
     ]);
   }
 
@@ -220,6 +242,7 @@ export default class AddNotificationTypeModal extends FormModal<NotificationType
       m('label', t('fields.color')),
       m('input.FormControl', {
         type: 'text',
+        name: 'color',
         className: invalid ? 'color-field-invalid' : '',
         value: this.formData.color || '',
         placeholder: '#ff0000',
@@ -230,7 +253,7 @@ export default class AddNotificationTypeModal extends FormModal<NotificationType
         onblur: () => {
           this.colorTouched = true;
         },
-        disabled: this.sending,
+        disabled: this.loading,
       }),
       invalid ? m('.helpText.color-field-error', t('fields.color_invalid')) : null,
     ]);
@@ -272,17 +295,31 @@ export default class AddNotificationTypeModal extends FormModal<NotificationType
     ]);
   }
 
-  private buildFormGroup(field: string, type: string, label: string) {
+  private buildFormGroup(
+    field: 'name' | 'excerpt_key' | 'default_message_key' | 'description' | 'default_url' | 'sort_order',
+    type: string,
+    label: string
+  ) {
+    const rawValue = this.formData[field];
+    const value = type === 'number' ? (Number.isFinite(rawValue) ? String(rawValue) : '') : (rawValue ?? '');
+
     return m('.Form-group', [
       m('label', label),
       m('input.FormControl', {
         type: type,
-        value: this.formData[field] || '',
+        name: field,
+        ...(type === 'number' ? { min: 0 } : {}),
+        value: value,
         oninput: (e: InputEvent) => {
-          const value = (e.target as HTMLInputElement).value;
-          this.formData[field] = type === 'number' ? parseInt(value, 10) : value;
+          const inputValue = (e.target as HTMLInputElement).value;
+          if (field === 'sort_order') {
+            const parsed = parseInt(inputValue, 10);
+            this.formData.sort_order = inputValue === '' || Number.isNaN(parsed) ? 0 : parsed;
+          } else {
+            this.formData[field] = inputValue;
+          }
         },
-        disabled: this.sending,
+        disabled: this.loading,
       }),
     ]);
   }
@@ -296,31 +333,33 @@ export default class AddNotificationTypeModal extends FormModal<NotificationType
       return;
     }
 
-    this.sending = true;
+    this.loading = true;
 
-    this.formData.default_recipients = serializeRecipients(this.recipients);
-    this.formData.permission = this.permissionGroups.map((g) => g.id()).join(',') || null;
+    const model = this.attrs.notificationType || app.store.createRecord<NotificationType>('notification-types');
+    const sortOrder = Number.isFinite(this.formData.sort_order) ? this.formData.sort_order : 0;
 
-    const isNew = !this.attrs.notificationType;
-    const url = isNew
-      ? `${app.forum.attribute('apiUrl')}/notification-types-create`
-      : `${app.forum.attribute('apiUrl')}/notification-types/${this.attrs.notificationType?.id()}`;
+    const payload = {
+      name: this.formData.name,
+      description: this.formData.description || null,
+      default_icon: this.formData.default_icon || null,
+      default_message_key: this.formData.default_message_key || null,
+      default_url: this.formData.default_url || null,
+      excerpt_key: this.formData.excerpt_key || null,
+      is_active: Boolean(this.formData.is_active),
+      sort_order: sortOrder,
+      permission: this.permissionGroups.map((g) => g.id()).join(',') || null,
+      color: (this.formData.color || '').trim() || null,
+      default_recipients: serializeRecipients(this.recipients),
+    };
 
-    app
-      .request({
-        method: isNew ? 'POST' : 'PATCH',
-        url: url,
-        body: { data: { type: 'notification-types', attributes: this.formData, ...(isNew ? {} : { id: this.attrs.notificationType!.id() }) } },
-      })
-      .then((response: any) => {
-        const typeModel = app.store.pushObject(response.data);
-        this.attrs.onSave(typeModel);
+    model
+      .save(payload, { errorHandler: this.onerror.bind(this) })
+      .then((savedModel) => {
+        this.attrs.onSave(savedModel);
         this.hide();
       })
-      .catch((error) => {
-        this.sending = false;
-        console.error('Error saving notification type:', error);
-        this.onerror(error);
+      .catch(() => {
+        this.loading = false;
         m.redraw();
       });
   }

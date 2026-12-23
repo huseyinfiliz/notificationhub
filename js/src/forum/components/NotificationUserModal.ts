@@ -1,16 +1,16 @@
-import { Vnode } from 'mithril';
+import type Mithril from 'mithril';
 import app from 'flarum/forum/app';
-import { IFormModalAttrs } from 'flarum/common/components/FormModal';
-import FormModal from 'flarum/common/components/FormModal';
+import Avatar from 'flarum/common/components/Avatar';
 import Button from 'flarum/common/components/Button';
+import FormModal, { IFormModalAttrs } from 'flarum/common/components/FormModal';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
+import Select from 'flarum/common/components/Select';
 import Group from 'flarum/common/models/Group';
 import User from 'flarum/common/models/User';
-import Select from 'flarum/common/components/Select';
-import NotificationType from '../models/NotificationType';
 import RecipientPicker from '../../common/components/RecipientPicker';
-import { parseRecipients, resolveRecipients, Recipient } from '../../common/utils/recipients';
+import NotificationType from '../../common/models/NotificationType';
 import { getContrastTextColor } from '../../common/utils/color';
+import { parseRecipients, resolveRecipients, Recipient } from '../../common/utils/recipients';
 
 interface NotificationUserModalAttrs extends IFormModalAttrs {
   user?: User;
@@ -18,12 +18,10 @@ interface NotificationUserModalAttrs extends IFormModalAttrs {
 }
 
 export default class NotificationUserModal extends FormModal<NotificationUserModalAttrs> {
-  sending: boolean = false;
   recipients: Recipient[] = [];
   messageText: string = '';
   notificationUrl: string = '';
   notificationIcon: string = '';
-  allUsersText: string | null = null;
   notificationTypes: NotificationType[] | null = null;
   selectedNotificationType: string = '';
   loadingTypes = false;
@@ -32,7 +30,7 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
   /** Incremented every time updateFields() runs; used to discard stale async recipient lookups. */
   private recipientsLoadToken = 0;
 
-  oninit(vnode: Vnode) {
+  oninit(vnode: Mithril.Vnode<NotificationUserModalAttrs, this>) {
     super.oninit(vnode);
     this.recipients = [];
 
@@ -41,11 +39,10 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
     }
 
     if (this.attrs.forAll) {
-      const membersGroup = app.store.getById<Group>('groups', Group.MEMBER_ID)!;
-      this.recipients.push(membersGroup);
-      this.allUsersText = app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.preview_all_members');
-    } else {
-      this.allUsersText = null;
+      const membersGroup = app.store.getById<Group>('groups', Group.MEMBER_ID);
+      if (membersGroup) {
+        this.recipients.push(membersGroup);
+      }
     }
 
     this.loadNotificationTypes();
@@ -58,22 +55,22 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
     try {
       await app.store.find('notification-types');
       const allTypes = app.store.all<NotificationType>('notification-types');
-      const activeTypes = allTypes.filter((item: NotificationType) => item.attribute('is_active'));
+      const activeTypes = allTypes.filter((item: NotificationType) => item.is_active());
 
-      const userGroups = app.session.user ? (app.session.user.groups() || []).map((g: any) => g.id()) : [];
+      const userGroups = app.session.user ? (app.session.user.groups() || []).map((g) => g.id()) : [];
       const isAdmin = app.session.user && app.session.user.isAdmin();
 
       const allowedTypes = activeTypes.filter((item: NotificationType) => {
         if (isAdmin) return true;
-        const perm = item.attribute('permission');
+        const perm = item.permission();
         if (!perm) return true;
 
-        const allowedGroupIds = perm.split(',');
+        const allowedGroupIds = perm.split(',').map((id) => id.trim());
         return allowedGroupIds.some((id: string) => userGroups.includes(id));
       });
 
       this.notificationTypes = allowedTypes.sort(
-        (a: NotificationType, b: NotificationType) => (a.attribute('sort_order') ?? 0) - (b.attribute('sort_order') ?? 0)
+        (a: NotificationType, b: NotificationType) => (a.sort_order() ?? 0) - (b.sort_order() ?? 0)
       );
 
       if (this.notificationTypes.length > 0) {
@@ -89,9 +86,9 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
   }
 
   updateFields(type: NotificationType) {
-    this.notificationUrl = type.attribute('default_url') || '';
-    this.notificationIcon = type.attribute('default_icon') || '';
-    this.messageText = type.attribute('default_message_key') || '';
+    this.notificationUrl = type.default_url() || '';
+    this.notificationIcon = type.default_icon() || '';
+    this.messageText = type.default_message_key() || '';
 
     // Bump the token so any in-flight lookups from a previous type selection
     // discard their results instead of mutating the (now stale) recipients list.
@@ -99,7 +96,7 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
     const token = this.recipientsLoadToken;
     const isStale = () => token !== this.recipientsLoadToken;
 
-    const defaultRecipients = type.attribute('default_recipients');
+    const defaultRecipients = type.default_recipients();
     const refs = parseRecipients(defaultRecipients);
 
     if (refs.length === 0) {
@@ -108,8 +105,10 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
         this.recipients.push(this.attrs.user);
       }
       if (this.attrs.forAll) {
-        const membersGroup = app.store.getById<Group>('groups', Group.MEMBER_ID)!;
-        this.recipients.push(membersGroup);
+        const membersGroup = app.store.getById<Group>('groups', Group.MEMBER_ID);
+        if (membersGroup) {
+          this.recipients.push(membersGroup);
+        }
       }
       this.loadingRecipients = false;
       m.redraw();
@@ -142,19 +141,20 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
   }
 
   onready() {
-    this.$('form').find('.js-focus-on-load').first().focus().select();
+    this.$('form').find('.js-focus-on-load').first().trigger('focus').trigger('select');
   }
 
   content() {
     return m(
       '.Modal-body',
-      m(
-        'form.Form',
-        {
-          onsubmit: this.onsubmit.bind(this),
-        },
-        [this.recipientsField(), this.typeSelectorField(), this.messageField(), this.urlField(), this.previewField(), this.submitButtonField()]
-      )
+      m('.Form', [
+        this.recipientsField(),
+        this.typeSelectorField(),
+        this.messageField(),
+        this.urlField(),
+        this.previewField(),
+        this.submitButtonField(),
+      ])
     );
   }
 
@@ -170,7 +170,7 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
             },
             searchGroups: app.forum.huseyinfilizNotificationAll(),
             searchUsers: true,
-            disabled: this.sending,
+            disabled: this.loading,
             translationPrefix: 'huseyinfiliz-notificationhub.forum',
           }),
     ]);
@@ -178,11 +178,11 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
 
   private typeSelectorField() {
     const notificationTypeOptions: { [key: string]: string } = {};
-    let selectBody: any = 'Custom';
+    let selectBody: Mithril.Children = 'Custom';
 
     if (this.notificationTypes && this.notificationTypes.length > 0) {
       this.notificationTypes.forEach((type) => {
-        notificationTypeOptions[type.id()!] = type.attribute('name');
+        notificationTypeOptions[type.id()!] = type.name();
       });
 
       selectBody = m(Select, {
@@ -195,7 +195,7 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
             this.updateFields(selectedType);
           }
         },
-        disabled: this.sending,
+        disabled: this.loading,
       });
     } else {
       selectBody = m('p', app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.no_notification_types'));
@@ -211,13 +211,14 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
     return m('.Form-group', [
       m('label', app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.message_label')),
       m('textarea.FormControl', {
+        name: 'message',
         rows: 5,
         value: this.messageText,
         oninput: (event: InputEvent) => {
-          this.messageText = (event.target as HTMLInputElement).value;
+          this.messageText = (event.target as HTMLTextAreaElement).value;
         },
-        placeholder: app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.preview_message_placeholder'),
-        disabled: this.sending,
+        placeholder: app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.preview_message_placeholder', {}, true),
+        disabled: this.loading,
       }),
     ]);
   }
@@ -226,19 +227,20 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
     return m('.Form-group', [
       m('label', app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.url_label')),
       m('input[type=text].FormControl', {
+        name: 'url',
         value: this.notificationUrl,
         oninput: (event: InputEvent) => {
           this.notificationUrl = (event.target as HTMLInputElement).value;
         },
-        placeholder: app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.url_placeholder'),
-        disabled: this.sending,
+        placeholder: app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.url_placeholder', {}, true),
+        disabled: this.loading,
       }),
     ]);
   }
 
   private previewField() {
     const selectedType = this.notificationTypes?.find((type) => type.id() === this.selectedNotificationType);
-    const previewColor = selectedType?.attribute('color') || null;
+    const previewColor = selectedType?.color() || null;
     const textColor = getContrastTextColor(previewColor);
 
     return m('.Form-group', [
@@ -254,23 +256,12 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
               m(
                 'li',
                 m(
-                  `a.HeaderListItem.Notification.Notification--customNotification`,
+                  'a.HeaderListItem.Notification.Notification--customNotification',
                   {
                     style: previewColor ? { backgroundColor: previewColor, ...(textColor ? { '--notificationhub-text-color': textColor } : {}) } : {},
                   },
                   [
-                    m(
-                      'span.Avatar',
-                      {
-                        style: app.session.user
-                          ? {
-                              'background-image': app.session.user.avatarUrl() ? `url(${app.session.user.avatarUrl()})` : null,
-                              'background-color': !app.session.user.avatarUrl() ? '#e5a2a0' : null,
-                            }
-                          : {},
-                      },
-                      app.session.user && !app.session.user.avatarUrl() ? app.session.user.username()?.charAt(0).toUpperCase() : null
-                    ),
+                    Avatar.component({ user: app.session.user || null }),
                     m('i.icon.HeaderListItem-icon', {
                       className: this.notificationIcon ? `icon ${this.notificationIcon} HeaderListItem-icon` : 'icon fas fa-bell HeaderListItem-icon',
                     }),
@@ -287,7 +278,7 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
                       m('span.HeaderListItem-title-spring')
                     ),
                     m('div.HeaderListItem-actions'),
-                    m('div.HeaderListItem-excerpt', this.selectedNotificationType ? String(selectedType?.attribute('excerpt_key') || '') : ''),
+                    m('div.HeaderListItem-excerpt', this.selectedNotificationType ? String(selectedType?.excerpt_key() || '') : ''),
                   ]
                 )
               )
@@ -304,7 +295,7 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
         {
           type: 'submit',
           className: 'Button Button--primary SendNotificationModal-send',
-          loading: this.sending,
+          loading: this.loading,
           disabled: this.recipients.length === 0 || this.messageText === '' || !this.selectedNotificationType || this.loadingRecipients,
         },
         app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.submit_button')
@@ -314,21 +305,27 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
 
   onsubmit(event: SubmitEvent) {
     event.preventDefault();
-    this.sending = true;
+    this.loading = true;
     m.redraw();
 
-    const selectedUsers = this.recipients.filter((r) => r.data.type === 'users').map((r) => r.id());
-    const selectedGroups = this.recipients.filter((r) => r.data.type === 'groups').map((r) => r.id());
-    this.sendNotification(selectedUsers as number[], selectedGroups as number[]);
+    const selectedUsers = this.recipients
+      .filter((r) => r.data.type === 'users')
+      .map((r) => r.id())
+      .filter((id): id is string => Boolean(id));
+    const selectedGroups = this.recipients
+      .filter((r) => r.data.type === 'groups')
+      .map((r) => r.id())
+      .filter((id): id is string => Boolean(id));
+    this.sendNotification(selectedUsers, selectedGroups);
   }
 
-  sendNotification(selectedUsers: number[], selectedGroups: number[]) {
-    this.sending = true;
+  sendNotification(selectedUsers: string[], selectedGroups: string[]) {
+    this.loading = true;
     m.redraw();
 
     const requestBody = {
       message: this.messageText,
-      fromUserId: app.session.user.id(),
+      fromUserId: app.session.user?.id(),
       userIds: selectedUsers,
       groupIds: selectedGroups,
       url: this.notificationUrl,
@@ -337,25 +334,23 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
     };
 
     app
-      .request<any>({
+      .request<{ recipientsCount: number }>({
         method: 'POST',
         url: app.forum.attribute('apiUrl') + '/notifications/send',
         body: requestBody,
+        errorHandler: this.onerror.bind(this),
       })
       .then(
         (response) => {
-          m.redraw();
           const successMessage = app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.notification_sent_message', {
             recipientsCount: response.recipientsCount,
           });
           app.alerts.show({ type: 'success' }, successMessage);
           this.hide();
         },
-        (response) => {
-          this.sending = false;
+        () => {
+          this.loading = false;
           m.redraw();
-          this.onerror(response);
-          console.error('Error', response);
         }
       );
   }

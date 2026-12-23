@@ -1,4 +1,3 @@
-import { extend } from 'flarum/common/extend';
 import app from 'flarum/forum/app';
 import addNotificationLinks from './addNotificationLinks';
 import CustomNotification from './components/customNotification';

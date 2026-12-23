@@ -1,23 +1,56 @@
 import app from 'flarum/admin/app';
-import ExtensionPage from 'flarum/admin/components/ExtensionPage';
+import ExtensionPage, { type ExtensionPageAttrs } from 'flarum/admin/components/ExtensionPage';
 import Alert from 'flarum/common/components/Alert';
 import LoadingIndicator from 'flarum/common/components/LoadingIndicator';
-import NotificationType from '../../forum/models/NotificationType';
+import type { TabItem } from 'flarum/common/components/Tabs';
+import type ItemList from 'flarum/common/utils/ItemList';
+import type Mithril from 'mithril';
+import NotificationType from '../../common/models/NotificationType';
 import AddNotificationTypeModal from '../components/AddNotificationTypeModal';
+
+function sortNotificationTypes(types: NotificationType[]): NotificationType[] {
+  return [...types].sort((a, b) => {
+    const orderDiff = (a.sort_order() ?? 0) - (b.sort_order() ?? 0);
+    if (orderDiff !== 0) {
+      return orderDiff;
+    }
+
+    return Number(a.id() ?? 0) - Number(b.id() ?? 0);
+  });
+}
 
 export default class SettingsPage extends ExtensionPage {
   private notificationTypes: NotificationType[] | null = null;
   private loading: boolean = false;
   private error: string | null = null;
 
-  oninit(vnode: any) {
+  oninit(vnode: Mithril.Vnode<ExtensionPageAttrs, this>) {
     super.oninit(vnode);
     this.loadNotificationTypes();
   }
 
-  // @TODO: An ExtensionPage that overrides content() keeps the old stacked layout: override pageTabItems() and pageTabContent() to use tabs. https://docs.flarum.org/extend/update-2_x/#admin-settings-sections-and-tabs
-  content() {
-    return m('.NotificationHubSettingsPage', [m('.container', [this.buildContent()])]);
+  pageTabItems(): ItemList<TabItem> {
+    const items = super.pageTabItems();
+
+    items.add(
+      'notification-types',
+      {
+        id: 'notification-types',
+        label: app.translator.trans('huseyinfiliz-notificationhub.admin.title.page_title'),
+        icon: 'fas fa-bell',
+      },
+      100
+    );
+
+    return items;
+  }
+
+  pageTabContent(tab: string, vnode: Mithril.VnodeDOM<ExtensionPageAttrs, this>): Mithril.Children {
+    if (tab === 'notification-types') {
+      return <div className="NotificationHubSettingsPage">{this.buildContent()}</div>;
+    }
+
+    return super.pageTabContent(tab, vnode);
   }
 
   private buildContent() {
@@ -35,6 +68,7 @@ export default class SettingsPage extends ExtensionPage {
         m(
           'button.add-button',
           {
+            type: 'button',
             onclick: () => this.showAddModal(),
           },
           [m('i.fas.fa-plus'), ' ', app.translator.trans('huseyinfiliz-notificationhub.admin.settings.add_button')]
@@ -48,16 +82,17 @@ export default class SettingsPage extends ExtensionPage {
         this.notificationTypes && this.notificationTypes.length > 0
           ? this.notificationTypes.map((type) =>
               m('.notification-card', [
-                m('.status-indicator', { className: type.attribute('is_active') ? 'active' : 'inactive' }),
-                m('.notification-icon', [m('i', { className: type.attribute('default_icon') || 'fas fa-bell' })]),
+                m('.status-indicator', { className: type.is_active() ? 'active' : 'inactive' }),
+                m('.notification-icon', [m('i', { className: type.default_icon() || 'fas fa-bell' })]),
                 m('.notification-content', [
-                  m('.notification-title', [m('span.notification-name', type.attribute('name'))]),
-                  m('.notification-description', type.attribute('description')),
+                  m('.notification-title', [m('span.notification-name', type.name())]),
+                  m('.notification-description', type.description()),
                 ]),
                 m('.notification-actions', [
                   m(
                     'button.action-button',
                     {
+                      type: 'button',
                       onclick: () => this.showEditModal(type),
                     },
                     m('i.fas.fa-edit')
@@ -65,7 +100,8 @@ export default class SettingsPage extends ExtensionPage {
                   m(
                     'button.action-button.delete',
                     {
-                      onclick: () => this.deleteNotificationType(type.id()!),
+                      type: 'button',
+                      onclick: () => this.deleteNotificationType(type),
                     },
                     m('i.fas.fa-trash')
                   ),
@@ -80,7 +116,7 @@ export default class SettingsPage extends ExtensionPage {
   private showAddModal() {
     app.modal.show(AddNotificationTypeModal, {
       onSave: (type: NotificationType) => {
-        this.notificationTypes = [...(this.notificationTypes || []), type];
+        this.notificationTypes = sortNotificationTypes([...(this.notificationTypes || []), type]);
         m.redraw();
       },
     });
@@ -90,7 +126,8 @@ export default class SettingsPage extends ExtensionPage {
     app.modal.show(AddNotificationTypeModal, {
       notificationType: type,
       onSave: (updatedType: NotificationType) => {
-        this.notificationTypes = this.notificationTypes!.map((item) => (item.id() === updatedType.id() ? updatedType : item));
+        const current = this.notificationTypes || [];
+        this.notificationTypes = sortNotificationTypes(current.map((item) => (item.id() === updatedType.id() ? updatedType : item)));
         m.redraw();
       },
     });
@@ -103,7 +140,7 @@ export default class SettingsPage extends ExtensionPage {
 
     try {
       await app.store.find('notification-types');
-      this.notificationTypes = app.store.all<NotificationType>('notification-types');
+      this.notificationTypes = sortNotificationTypes(app.store.all<NotificationType>('notification-types'));
     } catch (e: any) {
       this.error = e.message || 'Failed to load notification types';
     } finally {
@@ -112,18 +149,20 @@ export default class SettingsPage extends ExtensionPage {
     }
   }
 
-  async deleteNotificationType(id: string) {
-    if (!(await app.confirm({ message: app.translator.trans('huseyinfiliz-notificationhub.admin.settings.delete_confirm') }))) {
+  async deleteNotificationType(type: NotificationType) {
+    const confirmed = await app.confirm({
+      message: app.translator.trans('huseyinfiliz-notificationhub.admin.settings.delete_confirm'),
+      confirmText: app.translator.trans('huseyinfiliz-notificationhub.admin.settings.delete_button'),
+      danger: true,
+    });
+
+    if (!confirmed) {
       return;
     }
 
     try {
-      await app.request({
-        method: 'DELETE',
-        url: `${app.forum.attribute('apiUrl')}/notification-types-delete/${id}`,
-      });
-
-      this.notificationTypes = this.notificationTypes!.filter((type) => type.id() !== id);
+      await type.delete();
+      this.notificationTypes = sortNotificationTypes((this.notificationTypes || []).filter((item) => item.id() !== type.id()));
       m.redraw();
     } catch (e: any) {
       this.error = e.message || 'Failed to delete notification type';

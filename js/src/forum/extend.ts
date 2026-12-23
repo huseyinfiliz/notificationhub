@@ -1,9 +1,9 @@
 import Extend from 'flarum/common/extenders';
 import Forum from 'flarum/common/models/Forum';
-import NotificationType from './models/NotificationType';
+import commonExtend from '../common/extend';
 
 export default [
-  new Extend.Model(Forum).attribute('huseyinfilizNotificationAll').attribute('huseyinfilizNotificationUser'),
+  ...commonExtend,
 
-  new Extend.Store().add('notification-types', NotificationType),
+  new Extend.Model(Forum).attribute('huseyinfilizNotificationAll').attribute('huseyinfilizNotificationUser'),
 ];

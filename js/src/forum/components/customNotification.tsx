@@ -1,4 +1,4 @@
-import app from 'flarum/forum/app';
+import type Mithril from 'mithril';
 import Notification from 'flarum/forum/components/Notification';
 import { getContrastTextColor } from '../../common/utils/color';
 
@@ -20,17 +20,25 @@ export default class CustomNotification extends Notification {
     return m('div', message);
   }
 
-  view(vnode: any) {
+  view(vnode: Mithril.Vnode<any, this>) {
     const view = super.view(vnode);
     const color = this.attrs.notification?.content()?.color;
+
     if (color && view && view.attrs) {
       const textColor = getContrastTextColor(color);
-      view.attrs.style = {
-        ...view.attrs.style,
-        backgroundColor: color,
-        ...(textColor ? { '--notificationhub-text-color': textColor } : {}),
+      return {
+        ...view,
+        attrs: {
+          ...view.attrs,
+          style: {
+            ...view.attrs.style,
+            backgroundColor: color,
+            ...(textColor ? { '--notificationhub-text-color': textColor } : {}),
+          },
+        },
       };
     }
+
     return view;
   }
 }

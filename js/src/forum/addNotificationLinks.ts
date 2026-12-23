@@ -28,7 +28,7 @@ export default function () {
   extend(SessionDropdown.prototype, 'items', (items) => {
     if (app.forum.huseyinfilizNotificationAll()) {
       items.add(
-        'huseyinfiliz-notificationuhb',
+        'huseyinfiliz-notificationhub',
         Button.component(
           {
             icon: 'fas fa-bell',
