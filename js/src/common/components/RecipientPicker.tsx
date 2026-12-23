@@ -71,8 +71,8 @@ export default class RecipientPicker extends Component<RecipientPickerAttrs> {
   }
 
   /** translationPrefix is expected to be e.g. 'huseyinfiliz-notificationhub.forum' */
-  private t(subKey: string, params?: Record<string, unknown>) {
-    return app.translator.trans(`${this.attrs.translationPrefix}.${subKey}`, params);
+  private t(subKey: string, params?: Record<string, string | number>) {
+    return app.translator.trans(`${this.attrs.translationPrefix}.${subKey}`, params ?? {});
   }
 
   recipientLabel(recipient: Recipient) {

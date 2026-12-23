@@ -21,7 +21,7 @@ function sortNotificationTypes(types: NotificationType[]): NotificationType[] {
 
 export default class SettingsPage extends ExtensionPage {
   private notificationTypes: NotificationType[] | null = null;
-  private loading: boolean = false;
+  loading: boolean = false;
   private error: string | null = null;
 
   oninit(vnode: Mithril.Vnode<ExtensionPageAttrs, this>) {

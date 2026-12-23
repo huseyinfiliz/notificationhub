@@ -57,7 +57,11 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
       const allTypes = app.store.all<NotificationType>('notification-types');
       const activeTypes = allTypes.filter((item: NotificationType) => item.is_active());
 
-      const userGroups = app.session.user ? (app.session.user.groups() || []).map((g) => g.id()) : [];
+      const userGroups = app.session.user
+        ? (app.session.user.groups() || [])
+            .filter((g): g is Group => Boolean(g))
+            .map((g) => g.id())
+        : [];
       const isAdmin = app.session.user && app.session.user.isAdmin();
 
       const allowedTypes = activeTypes.filter((item: NotificationType) => {
@@ -138,10 +142,6 @@ export default class NotificationUserModal extends FormModal<NotificationUserMod
 
   title() {
     return app.translator.trans('huseyinfiliz-notificationhub.forum.modal_notification.title_text');
-  }
-
-  onready() {
-    this.$('form').find('.js-focus-on-load').first().trigger('focus').trigger('select');
   }
 
   content() {
